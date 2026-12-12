@@ -1,0 +1,15 @@
+# Stimuli and participant responses
+media/
+Responses/
+
+# Virtual environments & Python cache
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+
+# OS / IDE clutter
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

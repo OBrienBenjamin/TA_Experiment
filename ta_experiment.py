@@ -14,12 +14,12 @@ def main():
     ap.add_argument("--level", required=True, help="expertise level, saved in every row")
     ap.add_argument("--design", choices=["adaptive", "fixed"], default="adaptive",
                     help="adaptive: staircase on the 30 non-zero trials (default); "
-                         "fixed: 60 pre-shuffled trials")
+                         "fixed: shuffled trials (60 with 6 levels, 50 with 5)")
     ap.add_argument("--n-down", type=int, default=1,
                     help="adaptive: consecutive 'not simultaneous' answers needed to make the task "
                          "harder (1 = 1-up/1-down, 2, 3); one 'simultaneous' always makes it easier")
     ap.add_argument("--tracks", type=int, choices=[1, 2], default=2,
-                    help="adaptive: 1 staircase, or 2 interleaved (start 100 and 10)")
+                    help="adaptive: 1 staircase, or 2 interleaved (start at the top level or 50, and at 10)")
     ap.add_argument("--levels", default="10,20,30,40,50,100",
                     help="non-zero asynchrony levels to use, comma separated "
                          "(e.g. 10,20,30,40,50 to drop 100); must include 30 and 50 (practice)")

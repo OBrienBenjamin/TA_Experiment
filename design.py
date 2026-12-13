@@ -132,36 +132,46 @@ def practice_trials(rng):
     return [(lv, TOP if lv == CATCH_LEVEL else rng.choice([TOP, BOTTOM])) for lv in levels]
 
 
-class Staircase:
-    """N_DOWN-down / 1-up staircase on a discrete list of asynchrony levels."""
+N_UP = 2   # misses in a row before stepping up when LOW_BIAS (converges at ~29% detection)
 
-    def __init__(self, levels=None, start=START_LEVEL, n_down=N_DOWN):
+class Staircase:
+    def __init__(self, levels=None, start=START_LEVEL, n_down=N_DOWN, n_up=1):
         self.levels = list(LEVELS if levels is None else levels)
         self.idx = self.levels.index(start) if start in self.levels else len(self.levels) - 1
-        self.n_down = n_down
-        self.run = 0
+        self.n_down, self.n_up = n_down, n_up
+        self.run_det = 0
+        self.run_miss = 0
         self.last_dir = None
         self.reversals = []
 
-    @property
-    def level(self):
-        return self.levels[self.idx]
-
     def update(self, detected):
         if detected:
-            self.run += 1
-            if self.run >= self.n_down:
-                self.run = 0
+            self.run_miss = 0
+            self.run_det += 1
+            if self.run_det >= self.n_down:
+                self.run_det = 0
                 self._move(-1)
         else:
-            self.run = 0
-            self._move(+1)
+            self.run_det = 0
+            self.run_miss += 1
+            if self.run_miss >= self.n_up:
+                self.run_miss = 0
+                self._move(+1)
 
-    def _move(self, d):
-        new = min(max(self.idx + d, 0), len(self.levels) - 1)
-        if new == self.idx:
-            return
-        if self.last_dir is not None and d != self.last_dir:
-            self.reversals.append(self.levels[self.idx])
-        self.last_dir = d
-        self.idx = new
+    def make_staircases(n_tracks=2, n_down=N_DOWN, bias_low=LOW_BIAS):
+        n_up = N_UP if bias_low else 1
+        high = LEVELS[-2] if (bias_low and len(LEVELS) >= 2 and LEVELS[-1] == 100) else LEVELS[-1]
+        starts = [high, LEVELS[0]][:n_tracks]
+        return [Staircase(levels=LEVELS, start=s, n_down=n_down, n_up=n_up) for s in starts]
+        @property
+        def level(self):
+            return self.levels[self.idx]
+
+        def _move(self, d):
+            new = min(max(self.idx + d, 0), len(self.levels) - 1)
+            if new == self.idx:
+                return
+            if self.last_dir is not None and d != self.last_dir:
+                self.reversals.append(self.levels[self.idx])
+            self.last_dir = d
+            self.idx = new

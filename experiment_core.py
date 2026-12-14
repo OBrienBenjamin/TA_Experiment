@@ -106,7 +106,7 @@ def frame_reader(proc, frame_bytes, q, stop, done):
 
 class Experiment:
     def __init__(self, participant, age, sex, level, design_mode="adaptive", seed=None,
-                 start_block=None, av_last=False, swap_keys=False,
+                 start_block=None, av_last=False, include_100=None,
                  n_down=design.N_DOWN, tracks=2):
         if design_mode not in ("adaptive", "fixed"):
             raise ValueError("design_mode must be 'adaptive' or 'fixed'")
@@ -116,13 +116,17 @@ class Experiment:
                              "(or place ffmpeg in a 'bin' folder next to the app).")
         if not BEEP_FILE.is_file():
             raise SystemExit(f"Sound file not found: {BEEP_FILE}\nPut your bip.wav in: {BEEP_FILE.parent}")
-        
-        if not design.INCLUDE_100 and list(design.LEVELS) == design.DEFAULT_LEVELS:
-            design.set_levels([x for x in design.DEFAULT_LEVELS if x != 100])
-    
+
+        use_100 = design.INCLUDE_100 if include_100 is None else bool(include_100)
+        design.INCLUDE_100 = use_100
+        if not use_100 and 100 in design.LEVELS:
+            design.set_levels([x for x in design.LEVELS if x != 100])
+        elif use_100 and 100 not in design.LEVELS and list(design.LEVELS) == [x for x in design.DEFAULT_LEVELS if x != 100]:
+            design.set_levels(design.DEFAULT_LEVELS)
+
         self.participant, self.age, self.sex, self.level = participant, age, sex, level
         self.design = design_mode
-        self.swap_keys = swap_keys
+        self.include_100 = use_100
         self.n_down, self.tracks = n_down, tracks
         self.av_last = av_last
         self.start_block = start_block.lower() if start_block else None
@@ -134,16 +138,12 @@ class Experiment:
         self.out_path = RESULTS_DIR / f"{prefix}.csv"
         self.design_path = RESULTS_DIR / f"{prefix}_design.csv"
 
-        if not design.INCLUDE_100 and list(design.LEVELS) == design.DEFAULT_LEVELS:
-            design.set_levels([x for x in design.DEFAULT_LEVELS if x != 100])
-
         self.plan = self._make_plan()          # checks the media before any window opens
         self._write_design()
         append_row_safely(self.out_path, RESULT_COLUMNS)
 
-        # key mapping: default 1 = simultaneous, 2 = not simultaneous
-        self.keymap = ({"1": "not_simultaneous", "2": "simultaneous"} if swap_keys
-                       else {"1": "simultaneous", "2": "not_simultaneous"})
+        # Fixed key mapping: 1 = simultaneous, 2 = not simultaneous
+        self.keymap = {"1": "simultaneous", "2": "not_simultaneous"}
         self.trial_global = 0
         self.cur = None
         self.block = None
@@ -438,7 +438,7 @@ class Experiment:
         append_row_safely(self.out_path, [
             self.participant, self.age, self.sex, self.level, self.design,
             self.n_down if self.design == "adaptive" else "", self.tracks if self.design == "adaptive" else "",
-            "|".join(str(x) for x in design.LEVELS), int(self.swap_keys),
+            "|".join(str(x) for x in design.LEVELS), int(self.include_100),
             self.block["name"], self.block["pos"], c["phase"], c["trial"], c["global"],
             c["level"], c["position"], track, c["file"],
             key or "", response or "", detected, correct, status,

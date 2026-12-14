@@ -23,23 +23,22 @@ def sync_trial_counts(levels=LEVELS):
     globals()["N_CATCH"] = n_non_zero
 
 
-def set_levels(levels, sync_counts=True):
-    """Restrict the non-zero asynchrony levels (e.g. [10, 20, 30, 40, 50] to drop 100).
+def set_levels(levels):
+    """Set the active non-zero asynchrony levels and update trial counts (30+30 or 25+25)."""
+    global N_ADAPTIVE, N_CATCH
 
-    Modifies LEVELS in place so every module that imported it sees the change.
-    """
-    levels = sorted(set(int(x) for x in levels))
-    if not levels or levels[0] <= CATCH_LEVEL:
-        raise SystemExit("--levels must be positive numbers, e.g. 10,20,30,40,50")
-    missing = [p for p in PRACTICE_LEVELS if p != CATCH_LEVEL and p not in levels]
+    cleaned = sorted(set(int(x) for x in levels))
+    if not cleaned or cleaned[0] <= CATCH_LEVEL:
+        raise SystemExit("Levels must be positive numbers, e.g. 10,20,30,40,50")
+
+    missing = [p for p in PRACTICE_LEVELS if p != CATCH_LEVEL and p not in cleaned]
     if missing:
-        raise SystemExit(
-            f"--levels must include the practice levels {sorted(set(PRACTICE_LEVELS) - {0})} "
-            f"(missing {missing}); or edit PRACTICE_LEVELS in design.py"
-        )
-    LEVELS[:] = levels
-    if sync_counts:
-        sync_trial_counts(LEVELS)
+        raise SystemExit(f"Levels must include practice levels {missing}")
+
+    LEVELS[:] = cleaned
+    n_per_side = len(LEVELS) * REPS_PER_LEVEL
+    N_ADAPTIVE = n_per_side
+    N_CATCH = n_per_side
 
 
 def _runs_ok(seq, key, max_run):

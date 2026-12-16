@@ -1,0 +1,10 @@
+name: ta_experiment
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pygame=2.6.1
+  - tk
+  - pip
+  - pip:
+      - imageio-ffmpeg

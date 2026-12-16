@@ -1,0 +1,9 @@
+# stimuli and data stay out of git
+media/
+Responses/
+__pycache__/
+*.pyc
+build/
+dist/
+*.spec
+.DS_Store

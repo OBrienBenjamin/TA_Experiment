@@ -7,3 +7,5 @@ build/
 dist/
 *.spec
 .DS_Store
+
+!installer/TA_Experiment.spec

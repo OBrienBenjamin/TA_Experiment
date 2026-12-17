@@ -26,24 +26,31 @@ SYNCH_PAIRS = [
     (0, 200), (100, 300), (150, 350), (200, 400), (250, 450),
     (0, 250), (50, 300), (100, 350), (150, 400), (200, 450),
 ]
-PRACTICE_EXTRA_IDS = [75]        # used in practice if the files exist (preferred over other ids)
 
 for _a, _b in SYNCH_PAIRS:
     if _a == _b:
         raise ValueError(f"identical stimuli in pair ({_a}, {_b})")
 
+PRACTICE_PAIRS = [
+    (0, 450), (0, 350), (50, 400), (100, 450),      # easy
+    (50, 250), (150, 300), (200, 350),               # moderate
+    (100, 200), (150, 250), (100, 150),              # harder
+]
+PRACTICE_N = len(PRACTICE_PAIRS)
+
+_TEST_SET = {frozenset(p) for p in SYNCH_PAIRS}
+for _a, _b in PRACTICE_PAIRS:
+    if frozenset((_a, _b)) in _TEST_SET:
+        raise ValueError(f"practice pair ({_a}, {_b}) is also a TEST pair")
 
 def opposite(direction):
     return BOTTOM if direction == TOP else TOP
 
-
 def _delta(a, b):
     return abs(a - b)
 
-
 def _same_ids(t1, t2):
     return {t1[0], t1[1]} == {t2[0], t2[1]}
-
 
 def _shuffle_inside(block, prev_last, rng, tries=200):
     block = list(block)
@@ -52,7 +59,6 @@ def _shuffle_inside(block, prev_last, rng, tries=200):
         if prev_last is None or not _same_ids(prev_last, block[0]):
             break
     return block
-
 
 def delta_levels(pairs, block_size=MINI_BLOCK_SIZE):
     """Pair indices of each delta level (level 1 = smallest delta)."""
@@ -63,14 +69,12 @@ def delta_levels(pairs, block_size=MINI_BLOCK_SIZE):
     ranked = sorted(range(n), key=lambda k: (_delta(*pairs[k]), k))
     return [ranked[i * per_level:(i + 1) * per_level] for i in range(block_size)]
 
-
 def _block_cost(trials):
     counts = {}
     for a, b in trials:
         counts[a] = counts.get(a, 0) + 1
         counts[b] = counts.get(b, 0) + 1
     return sum(v * (v - 1) // 2 for v in counts.values())
-
 
 def order_trials_pairs(pairs, rng, block_size=MINI_BLOCK_SIZE, restarts=40, iters=3000):
     """Order explicit pairs (both orders) into mini-blocks with distinct deltas, few repeats."""
@@ -108,7 +112,6 @@ def order_trials_pairs(pairs, rng, block_size=MINI_BLOCK_SIZE, restarts=40, iter
         prev = blk[-1]
     return trials
 
-
 def assign_directions(pairs, rng):
     """{(first, second): direction} for both orders of every pair.
 
@@ -133,7 +136,6 @@ def make_test_sequence(pairs, rng):
     """List of (first_id, second_id, direction) in presentation order (50 trials)."""
     dir_of = assign_directions(pairs, rng)
     return [(a, b, dir_of[(a, b)]) for a, b in order_trials_pairs(pairs, rng)]
-
 
 def validate_test_sequence(seq, pairs):
     """Raise ValueError unless the sequence satisfies every design rule."""
@@ -162,4 +164,3 @@ def validate_test_sequence(seq, pairs):
     if n_top != len(seq) // 2:
         raise ValueError(f"{n_top} top trials of {len(seq)}")
     return True
-

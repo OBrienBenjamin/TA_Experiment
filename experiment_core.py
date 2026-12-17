@@ -106,55 +106,33 @@ def find_media(folder, ext, required_ids):
         raise SystemExit(f"{folder}: missing file(s): {', '.join(missing)}")
     return found
 
-
 def required_ids():
     return sorted({v for p in design.SYNCH_PAIRS for v in p})
 
-
 def build_practice_trials(found, rng):
-    """Practice trials from non-test pairs (unordered), preferring the extra practice ids.
-    Both clips of a trial share a direction (random among those available for both)."""
     exp_ids = set(required_ids())
-    dirs_of = defaultdict(set)
-    
-    for (i, d) in found:
-        dirs_of[i].add(d)
-    test_set = {frozenset(p) for p in design.SYNCH_PAIRS}
-    extra = set(design.PRACTICE_EXTRA_IDS)
-    pool = []
-    for a, b in combinations(sorted(dirs_of), 2):
-        if frozenset((a, b)) in test_set:
-            continue
-        common = sorted(dirs_of[a] & dirs_of[b])
-        if common:
-            pool.append((a, b, common))
-            
-    preferred = [x for x in pool if x[0] in extra or x[1] in extra]
-    others = [x for x in pool if not (x[0] in extra or x[1] in extra)]
-    rng.shuffle(preferred)
-    rng.shuffle(others)
-    chosen = (preferred + others)[:PRACTICE_N]
-    rng.shuffle(chosen)
+    dirs = [design.TOP, design.BOTTOM] * ((len(design.PRACTICE_PAIRS) + 1) // 2)
+    rng.shuffle(dirs)
     trials = []
-    for a, b, common in chosen:
-        d = rng.choice(common)
+    for (a, b), d in zip(design.PRACTICE_PAIRS, dirs):
+        for i in (a, b):
+            if (i, d.lower()) not in found:
+                raise SystemExit(f"Practice pair ({a}, {b}) needs {i}_{d.lower()} in the media folder.")
         if rng.random() < 0.5:
             a, b = b, a
         trials.append((Item(a, "experimental" if a in exp_ids else "practice", d.lower(), found[(a, d.lower())]),
                        Item(b, "experimental" if b in exp_ids else "practice", d.lower(), found[(b, d.lower())])))
+    rng.shuffle(trials)
     return trials
-
 
 def pair_label(a, b):
     return " vs ".join(sorted([a.path.stem, b.path.stem]))
-
 
 def append_row_safely(path, row):
     with open(path, "a", newline="", encoding="utf-8") as f:
         csv.writer(f).writerow(row)
         f.flush()
         os.fsync(f.fileno())
-
 
 def wav_is_usable_directly(path):
     if path.suffix.lower() != ".wav":
@@ -164,7 +142,6 @@ def wav_is_usable_directly(path):
             return w.getsampwidth() == 2 and w.getframerate() == MIXER_FREQ
     except Exception:
         return False
-
 
 def frame_reader(proc, frame_bytes, q, stop, done):
     try:
@@ -180,7 +157,6 @@ def frame_reader(proc, frame_bytes, q, stop, done):
                     continue
     finally:
         done.set()
-
 
 class Experiment:
     def __init__(self, participant, age, sex, seed=None, start_block=None):

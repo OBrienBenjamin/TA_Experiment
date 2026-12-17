@@ -1,17 +1,16 @@
 """All on-screen texts (French). Edit here, not in the code."""
 
 # Example clip shown in the introduction of each block (normal speed, no slow motion).
-# By default the file <EXAMPLE_ID>_top of the block's folder is used.
+# By default the file <EXAMPLE_ID>_Top of the block's folder is used.
 # To use your own example instead, put media/Volume/example_audio.*, example_video.* or
 # example_audiovisual.* (wav for audio, mp4 otherwise); it then takes priority.
 EXAMPLE_ID = 0
-EXAMPLE_VOLUME_STEMS = {"audio": "example_audio", "video": "example_video",
-                        "audiovisual": "example_audiovisual"}
+EXAMPLE_VOLUME_STEMS = {"audio": "75_Top_exampleaudio", "video": "75_Top_examplevideo",
+                        "audiovisual": "75_Top_exampleaudiovisual"}
 
 BLOCK_INTRO_ORDER = ["audio", "video", "audiovisual"]
 
-QUESTION = ("Quel service présente, selon vous,\nla meilleure synchronisation entre \n"
-            "la flexion maximale du genou et \nla position verticale maximale de la tête de raquette ?")
+QUESTION = ('Selon vous, quelle paire de stimuli\nsaccorde le mieux \?')
 
 CHOICE_LABELS = {1: "le PREMIER", 2: "le DEUXIÈME"}
 
@@ -21,13 +20,12 @@ VOLUME_SCREEN = ("Réglage du volume sonore\n\n"
                  "Barre d'espace : réécouter le bip\n"
                  "Entrée : continuer")
 
-GENERAL_INTRO = ("Dans cette expérience, vous allez voir et/ou entendre des services de tennis, "
-                 "présentés sous trois modalités : audio, vidéo et audiovisuelle.\n\n"
-                 "Pour chaque essai, deux services vous seront présentés successivement. "
-                 "Vous devrez dire lequel présente la meilleure synchronisation temporelle entre "
-                 "la flexion maximale du genou et la position verticale maximale de la tête de raquette.\n\n"
-                 "L'expérience comporte {n_blocks} blocs de {n_trials} essais, "
-                 "chacun précédé d'un entraînement.")
+GENERAL_INTRO = ("Dans cette expérience, vous verrez et/ou entendrez une paire de stimuli, "
+                 "présentés sous trois formats : audio, vidéo et audiovisuel.\n\n "
+                 "À chaque essai, on vous montrera deux paires de stimuli, l’une après l’autre. "
+                 "Il vous sera demandé d’identifier celle qui présente la meilleure synchronisation temporelle.\n\n"
+                 "L’expérience se compose de {n_blocks} blocs de {n_trials} essais ,"
+                 "chacun précédé d’une séance d’entraînement. ")
 
 BLOCK_TEXTS = {
     "audio": ("MODALITÉ AUDIO",
@@ -49,8 +47,7 @@ INSTRUCTIONS = [
     ("PHASE ENTRAINEMENT\n\n"
      "Pour chaque essai, deux services vous seront successivement présentés.\n\n"
      "Après avoir visionné le second service,\nvous devrez dire lequel des deux présentait\n"
-     "la meilleure synchronisation temporelle entre\n"
-     "la flexion maximale du genou et\n la position verticale maximale de la tête de raquette."),
+     "la meilleure synchronisation temporelle. \n"),
     _PAGE_ANSWER,
 ]
 

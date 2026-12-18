@@ -29,24 +29,24 @@ GENERAL_INTRO = ("Dans cette expérience, vous verrez et/ou entendrez une paire 
 
 BLOCK_TEXTS = {
     "audio": ("MODALITÉ AUDIO",
-              "Dans ce bloc, vous entendrez uniquement la bande sonore des services (sans image)."),
+              "Dans ce bloc, vous entendrez uniquement la bande sonore (sans image)."),
     "video": ("MODALITÉ VIDÉO",
-              "Dans ce bloc, vous verrez uniquement les images des services (sans son)."),
+              "Dans ce bloc, vous verrez uniquement les images (sans son)."),
     "audiovisual": ("MODALITÉ AUDIOVISUELLE",
-                    "Dans ce bloc, vous verrez et entendrez les services (image et son)."),
+                    "Dans ce bloc, vous verrez et entendrez (image et son)."),
 }
 
 EXAMPLE_PROMPT = "Pressez la barre d'espace pour voir/écouter l'exemple"
 EXAMPLE_REPLAY = ("Barre d'espace : réécouter / revoir l'exemple\n"
                   "Entrée : passer à la suite")
 
-_PAGE_ANSWER = ("Si vous pensez que c'est le service 1, tapez 1.\n\n"
-                "Si vous pensez que c'est le service 2, tapez 2.")
+_PAGE_ANSWER = ("Si vous pensez que c'est le premier, tapez 1.\n\n"
+                "Si vous pensez que c'est le deuxieme, tapez 2.")
 
 INSTRUCTIONS = [
     ("PHASE ENTRAINEMENT\n\n"
-     "Pour chaque essai, deux services vous seront successivement présentés.\n\n"
-     "Après avoir visionné le second service,\nvous devrez dire lequel des deux présentait\n"
+     "Pour chaque essai, deux sons vous seront successivement présentés.\n\n"
+     "Après avoir visionné le deuxieme,\nvous devrez dire lequel des deux présentait\n"
      "la meilleure synchronisation temporelle. \n"),
     _PAGE_ANSWER,
 ]

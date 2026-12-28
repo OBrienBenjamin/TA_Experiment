@@ -1,140 +1,162 @@
-"""Entry point of the TA experiment (Synch x Modality).
-
-    python app.py                                           opens the launcher form
-    python app.py --participant P01 --age 25 --sex F        runs directly
-
-The PC and Mac apps built by GitHub Actions / PyInstaller use this file as their entry point.
-"""
+"""TA_Experiment launcher: pygame start screen so nobody needs a terminal."""
 import argparse
-import sys
-import tkinter as tk
+import textwrap
 import traceback
-import types
-from tkinter import messagebox, ttk
+from datetime import datetime
+
+import pygame
 
 from appdir import app_dir
 
+START_BLOCKS = [
+    ("Random", None),
+    ("Audio", "audio"),
+    ("Video", "video"),
+    ("Audiovisual", "audiovisual"),
+]
 
-def _error_file():
-    return app_dir() / "Responses" / "last_error.txt"
-
-
-def _launcher_log():
-    return app_dir() / "Responses" / "launcher.log"
-
-
-def _write_error(text):
-    try:
-        f = _error_file()
-        f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(text, encoding="utf-8")
-    except Exception:
-        pass
+BG, FG, DIM, ACCENT, ERR = (
+    (20, 20, 20),
+    (235, 235, 235),
+    (140, 140, 140),
+    (90, 170, 255),
+    (255, 130, 130),
+)
 
 
-def _write_launcher_log(text):
-    try:
-        log = _launcher_log()
-        log.parent.mkdir(parents=True, exist_ok=True)
-        with open(log, "a", encoding="utf-8") as f:
-            f.write(text + "\n")
-    except Exception:
-        pass
+def log_error(text):
+    log_dir = app_dir() / "Responses"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    path = log_dir / "error_log.txt"
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(f"\n--- {datetime.now().isoformat(timespec='seconds')} ---\n{text}\n")
+    return path
+
+
+def draw_menu(screen, fonts, st):
+    big, mid, small = fonts
+    w, _ = screen.get_size()
+    screen.fill(BG)
+
+    title = big.render("TA Experiment", True, FG)
+    screen.blit(title, ((w - title.get_width()) // 2, 30))
+
+    blink = "_" if (pygame.time.get_ticks() // 500) % 2 == 0 else ""
+    block_label = START_BLOCKS[st["block"]][0]
+
+    rows = [
+        ("Participant ID", st["id"] + (blink if st["field"] == 0 else "")),
+        ("Age", st["age"] + (blink if st["field"] == 1 else "")),
+        ("Sex", st["sex"] + (blink if st["field"] == 2 else "")),
+        ("First block", f"<   {block_label}   >"),
+    ]
+    y = 145
+    for i, (label, value) in enumerate(rows):
+        screen.blit(mid.render(label, True, DIM), (70, y))
+        screen.blit(mid.render(value, True, ACCENT if st["field"] == i else FG), (330, y))
+        y += 68
+
+    hint = small.render(
+        "Tab / Up / Down: next field     Left / Right: change     Enter: start     Esc: quit",
+        True,
+        DIM,
+    )
+    screen.blit(hint, ((w - hint.get_width()) // 2, 86))
+
+    if st["msg"]:
+        lines = []
+        for para in st["msg"].splitlines()[:8]:
+            lines += textwrap.wrap(para, 80) or [""]
+        y = 450
+        for ln in lines[:6]:
+            screen.blit(small.render(ln, True, ERR), (70, y))
+            y += 26
+
+
+def menu(screen, fonts, st):
+    clock = pygame.time.Clock()
+    field_keys = ["id", "age", "sex"]
+    num_fields = 4  # id, age, sex, first block
+
+    while True:
+        for e in pygame.event.get():
+            if e.type == pygame.QUIT:
+                return None
+            if e.type != pygame.KEYDOWN:
+                continue
+            if e.key == pygame.K_ESCAPE:
+                return None
+            if e.key in (pygame.K_TAB, pygame.K_DOWN):
+                st["field"] = (st["field"] + 1) % num_fields
+            elif e.key == pygame.K_UP:
+                st["field"] = (st["field"] - 1) % num_fields
+            elif e.key in (pygame.K_LEFT, pygame.K_RIGHT) and st["field"] == 3:
+                step = -1 if e.key == pygame.K_LEFT else 1
+                st["block"] = (st["block"] + step) % len(START_BLOCKS)
+            elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
+                participant = st["id"].strip()
+                age = st["age"].strip()
+                sex = st["sex"].strip()
+                if not participant or not age or not sex:
+                    st["msg"] = "Please fill in Participant ID, Age, and Sex."
+                elif not (app_dir() / "media").is_dir():
+                    st["msg"] = f"Media folder not found. It must be here:\n{app_dir() / 'media'}"
+                else:
+                    st["msg"] = ""
+                    return participant, age, sex, START_BLOCKS[st["block"]][1]
+            elif e.key == pygame.K_BACKSPACE and st["field"] < len(field_keys):
+                key = field_keys[st["field"]]
+                st[key] = st[key][:-1]
+            elif (
+                st["field"] < len(field_keys)
+                and e.unicode
+                and e.unicode.isascii()
+                and (e.unicode.isalnum() or e.unicode in "_- ")
+            ):
+                key = field_keys[st["field"]]
+                if len(st[key]) < 32:
+                    st[key] += e.unicode
+
+        draw_menu(screen, fonts, st)
+        pygame.display.flip()
+        clock.tick(30)
+
+
+def run_experiment(participant, age, sex, start_block=None, seed=None):
+    from experiment_core import Experiment
+
+    Experiment(participant, age, sex, seed=seed, start_block=start_block).run()
 
 
 def launch():
-    root = tk.Tk()
-    root.title("TA experiment")
-    frm = ttk.Frame(root, padding=16)
-    frm.grid()
+    st = {"id": "", "age": "", "sex": "", "field": 0, "block": 0, "msg": ""}
 
-    fields = {}
-    for r, (key, label) in enumerate([
-        ("participant", "Participant ID"),
-        ("age", "Age"),
-        ("sex", "Sex"),
-    ]):
-        ttk.Label(frm, text=label).grid(row=r, column=0, sticky="w", pady=3)
-        fields[key] = tk.StringVar()
-        ttk.Entry(frm, textvariable=fields[key], width=24).grid(row=r, column=1, pady=3)
-
-    start_block = tk.StringVar(value="random")
-    ttk.Label(frm, text="First block").grid(row=3, column=0, sticky="w", pady=3)
-    ttk.Combobox(
-        frm,
-        textvariable=start_block,
-        values=["random", "audio", "video", "audiovisual"],
-        state="readonly",
-        width=21,
-    ).grid(row=3, column=1, pady=3)
-
-    pending = {}
-
-    def start():
-        vals = {k: v.get().strip() for k, v in fields.items()}
-        if not all(vals.values()):
-            messagebox.showerror("Missing information", "Please fill in participant, age, and sex.")
+    while True:
+        pygame.init()
+        screen = pygame.display.set_mode((900, 620))
+        pygame.display.set_caption("TA Experiment")
+        fonts = (
+            pygame.font.Font(None, 56),
+            pygame.font.Font(None, 40),
+            pygame.font.Font(None, 28),
+        )
+        choice = menu(screen, fonts, st)
+        pygame.quit()
+        if choice is None:
             return
 
-        for f in (_error_file(),):
-            try:
-                f.unlink()
-            except FileNotFoundError:
-                pass
-
-        pending["args"] = types.SimpleNamespace(
-            participant=vals["participant"],
-            age=vals["age"],
-            sex=vals["sex"],
-            start_block=None if start_block.get() == "random" else start_block.get(),
-            seed=None,
-        )
-        root.quit()
-        root.destroy()
-
-    ttk.Button(frm, text="Start", command=start).grid(row=4, columnspan=2, pady=10)
-    root.mainloop()
-
-    if "args" not in pending:
-        return
-
-    try:
-        run_experiment(pending["args"])
-    except SystemExit as e:
-        if e.code not in (None, 0):
-            msg = str(e.code)
-            _write_launcher_log(f"SystemExit: {msg}")
-            _show_fatal_error(msg)
-            raise
-    except Exception:
-        tb = traceback.format_exc()
-        _write_launcher_log(tb)
-        _show_fatal_error(tb[-1500:])
-        raise
-
-
-def _show_fatal_error(msg):
-    try:
-        err_root = tk.Tk()
-        err_root.withdraw()
-        messagebox.showerror("The experiment stopped", msg)
-        err_root.destroy()
-    except Exception:
-        pass
-
-
-def run_experiment(a):
-    from experiment_core import Experiment
-
-    try:
-        Experiment(a.participant, a.age, a.sex, seed=a.seed, start_block=a.start_block).run()
-    except SystemExit as e:  # clear messages (missing media, ffmpeg, ...)
-        if e.code not in (None, 0):
-            _write_error(str(e.code))
-        raise
-    except Exception:
-        _write_error(traceback.format_exc())
-        raise
+        participant, age, sex, start_block = choice
+        st["msg"] = ""
+        try:
+            run_experiment(participant, age, sex, start_block=start_block)
+        except SystemExit as e:
+            msg = str(e.code) if e.code not in (None, 0) else ""
+            if msg:
+                st["msg"] = msg
+                log_error(msg)
+        except Exception:
+            path = log_error(traceback.format_exc())
+            st["msg"] = f"Unexpected error. Details were saved to:\n{path}"
 
 
 def main(argv=None):
@@ -157,7 +179,7 @@ def main(argv=None):
     missing = [n for n in ("age", "sex") if getattr(a, n) is None]
     if missing:
         ap.error("missing: " + ", ".join("--" + m for m in missing))
-    run_experiment(a)
+    run_experiment(a.participant, a.age, a.sex, start_block=a.start_block, seed=a.seed)
 
 
 if __name__ == "__main__":

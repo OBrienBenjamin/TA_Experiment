@@ -6,11 +6,10 @@
 The PC and Mac apps built by GitHub Actions / PyInstaller use this file as their entry point.
 """
 import argparse
-import subprocess
 import sys
 import tkinter as tk
 import traceback
-from pathlib import Path
+import types
 from tkinter import messagebox, ttk
 
 from appdir import app_dir
@@ -18,6 +17,10 @@ from appdir import app_dir
 
 def _error_file():
     return app_dir() / "Responses" / "last_error.txt"
+
+
+def _launcher_log():
+    return app_dir() / "Responses" / "launcher.log"
 
 
 def _write_error(text):
@@ -29,10 +32,14 @@ def _write_error(text):
         pass
 
 
-def _child_cmd(args):
-    if getattr(sys, "frozen", False):
-        return [sys.executable] + args
-    return [sys.executable, str(Path(__file__).resolve())] + args
+def _write_launcher_log(text):
+    try:
+        log = _launcher_log()
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(text + "\n")
+    except Exception:
+        pass
 
 
 def launch():
@@ -61,48 +68,59 @@ def launch():
         width=21,
     ).grid(row=3, column=1, pady=3)
 
+    pending = {}
+
     def start():
         vals = {k: v.get().strip() for k, v in fields.items()}
         if not all(vals.values()):
             messagebox.showerror("Missing information", "Please fill in participant, age, and sex.")
             return
 
-        err = _error_file()
-        try:
-            err.unlink()
-        except FileNotFoundError:
-            pass
+        for f in (_error_file(),):
+            try:
+                f.unlink()
+            except FileNotFoundError:
+                pass
 
-        args = [
-            "--participant", vals["participant"],
-            "--age", vals["age"],
-            "--sex", vals["sex"],
-        ]
-        if start_block.get() != "random":
-            args += ["--start-block", start_block.get()]
-
-        root.withdraw()
-        res = subprocess.run(
-            _child_cmd(args),
-            cwd=str(app_dir()),
-            capture_output=True,
-            text=True,
-            errors="replace",
+        pending["args"] = types.SimpleNamespace(
+            participant=vals["participant"],
+            age=vals["age"],
+            sex=vals["sex"],
+            start_block=None if start_block.get() == "random" else start_block.get(),
+            seed=None,
         )
-        if res.returncode != 0:
-            if err.exists():
-                msg = err.read_text(encoding="utf-8")[-1500:]
-            elif res.stderr and res.stderr.strip():
-                msg = res.stderr.strip()[-1500:]
-            else:
-                msg = f"Exit code {res.returncode}"
-            root.deiconify()
-            messagebox.showerror("The experiment stopped", msg)
-            return
+        root.quit()
         root.destroy()
 
     ttk.Button(frm, text="Start", command=start).grid(row=4, columnspan=2, pady=10)
     root.mainloop()
+
+    if "args" not in pending:
+        return
+
+    try:
+        run_experiment(pending["args"])
+    except SystemExit as e:
+        if e.code not in (None, 0):
+            msg = str(e.code)
+            _write_launcher_log(f"SystemExit: {msg}")
+            _show_fatal_error(msg)
+            raise
+    except Exception:
+        tb = traceback.format_exc()
+        _write_launcher_log(tb)
+        _show_fatal_error(tb[-1500:])
+        raise
+
+
+def _show_fatal_error(msg):
+    try:
+        err_root = tk.Tk()
+        err_root.withdraw()
+        messagebox.showerror("The experiment stopped", msg)
+        err_root.destroy()
+    except Exception:
+        pass
 
 
 def run_experiment(a):

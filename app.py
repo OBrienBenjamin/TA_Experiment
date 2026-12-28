@@ -82,13 +82,20 @@ def launch():
             args += ["--start-block", start_block.get()]
 
         root.withdraw()
-        res = subprocess.run(_child_cmd(args))
+        res = subprocess.run(
+            _child_cmd(args),
+            cwd=str(app_dir()),
+            capture_output=True,
+            text=True,
+            errors="replace",
+        )
         if res.returncode != 0:
-            msg = (
-                err.read_text(encoding="utf-8")[-1500:]
-                if err.exists()
-                else f"Exit code {res.returncode}"
-            )
+            if err.exists():
+                msg = err.read_text(encoding="utf-8")[-1500:]
+            elif res.stderr and res.stderr.strip():
+                msg = res.stderr.strip()[-1500:]
+            else:
+                msg = f"Exit code {res.returncode}"
             root.deiconify()
             messagebox.showerror("The experiment stopped", msg)
             return

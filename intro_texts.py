@@ -10,7 +10,7 @@ EXAMPLE_VOLUME_STEMS = {"audio": "75_Top_exampleaudio", "video": "75_Top_example
 
 BLOCK_INTRO_ORDER = ["audio", "video", "audiovisual"]
 
-QUESTION = ('Selon vous, quelle paire de stimuli\nsaccorde le mieux \?')
+QUESTION = ('Selon vous, quelle paire de stimuli\n est la plus synchronisé\n (delai plus court entre des deux stimuli)?')
 
 CHOICE_LABELS = {1: "le PREMIER", 2: "le DEUXIÈME"}
 

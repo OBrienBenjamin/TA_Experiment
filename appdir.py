@@ -15,16 +15,19 @@ def app_dir():
     """Folder that holds `media/` and receives `Responses/`."""
     if getattr(sys, "frozen", False):
         exe = Path(sys.executable).resolve()
-        # macOS .app bundle: <dir>/TA.app/Contents/MacOS/TA -> <dir>
-        for parent in exe.parents:
-            if parent.suffix == ".app":
-                return parent.parent
+        # macOS .app bundle: <dir>/TA_Experiment.app/Contents/MacOS/TA_Experiment -> <dir>
+        if exe.parent.name == "MacOS" and len(exe.parents) >= 3 and exe.parents[1].name == "Contents":
+            return exe.parents[2].parent
         return exe.parent
     return Path(__file__).resolve().parent
 
 
 def find_ffmpeg():
-    """imageio-ffmpeg's bundled binary, else ./bin/ffmpeg, else ffmpeg on PATH."""
+    """Local ./bin/ffmpeg first, else imageio-ffmpeg's bundled binary, else PATH."""
+    for name in ("ffmpeg.exe", "ffmpeg"):
+        local = app_dir() / "bin" / name
+        if local.is_file():
+            return str(local)
     try:
         import imageio_ffmpeg
         exe = imageio_ffmpeg.get_ffmpeg_exe()
@@ -32,10 +35,6 @@ def find_ffmpeg():
             return exe
     except Exception:
         pass
-    for name in ("ffmpeg.exe", "ffmpeg"):
-        local = app_dir() / "bin" / name
-        if local.is_file():
-            return str(local)
     return shutil.which("ffmpeg")
 
 
@@ -46,11 +45,13 @@ def _no_window_kwargs():
 
 
 def run_quiet(*args, **kwargs):
+    kwargs.setdefault("stdin", subprocess.DEVNULL)
     kwargs.update(_no_window_kwargs())
     return subprocess.run(*args, **kwargs)
 
 
 def popen_quiet(*args, **kwargs):
+    kwargs.setdefault("stdin", subprocess.DEVNULL)
     kwargs.update(_no_window_kwargs())
     return subprocess.Popen(*args, **kwargs)
 

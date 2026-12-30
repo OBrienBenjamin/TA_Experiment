@@ -1,184 +1,79 @@
-name: Build TA_Experiment (Windows & macOS)
+name: Build apps
 
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Release version (e.g. 1.0.0)"
-        required: false
-        default: "0.0.0-dev"
+  push:
+    tags: ["v*"]
 
 permissions:
   contents: write
 
 jobs:
-  resolve-version:
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.ver.outputs.version }}
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows }
+          - { os: macos-15-intel, name: mac-intel }
+          - { os: macos-latest, name: mac-apple-silicon }
+    runs-on: ${{ matrix.os }}
     steps:
-      - name: Resolve version
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install pygame==2.6.1 imageio-ffmpeg pyinstaller
+
+      - name: Build app
+        run: pyinstaller --noconfirm --clean --name TA_Experiment --windowed --hidden-import experiment_core --collect-all imageio_ffmpeg app.py
+
+      - name: Version (tag v1.2.3 -> 1.2.3; manual runs -> 0.0.0-dev)
         id: ver
         shell: bash
         run: |
-          if [[ "${{ github.event_name }}" == "push" && "${{ github.ref }}" == refs/tags/* ]]; then
-            ver="${GITHUB_REF_NAME#v}"
-          else
-            ver="${{ inputs.version }}"
-          fi
-          ver="${ver:-0.0.0-dev}"
-          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-dev"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
 
-  build-windows:
-    name: Windows Installer (TA_Experiment)
-    needs: resolve-version
-    runs-on: windows-latest
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: "pip"
-
-      - name: Install dependencies
+      # ---------- Windows: installer (Inno Setup) ----------
+      - name: Build Windows installer
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          python -m pip install --upgrade pip
-          if (Test-Path requirements.txt) {
-            pip install -r requirements.txt
+          $ProgressPreference = 'SilentlyContinue'
+          New-Item -ItemType Directory -Force -Path "installer" | Out-Null
+          Invoke-WebRequest "https://aka.ms/vs/17/release/vc_redist.x64.exe" -OutFile "installer\vc_redist.x64.exe"
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          pip install pyinstaller pygame imageio-ffmpeg
+          & $iscc "/DMyAppVersion=${{ steps.ver.outputs.version }}" "installer\TA_Experiment.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem installer_output
 
-      - name: Build dist/TA_Experiment with PyInstaller
-        shell: pwsh
-        run: |
-          pyinstaller --noconfirm --clean --onedir --windowed `
-            --name TA_Experiment `
-            --hidden-import experiment_core `
-            --collect-all imageio_ffmpeg `
-            app.py
-
-      - name: Download VC++ Redistributable (x64)
-        shell: pwsh
-        run: |
-          $url = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
-          Invoke-WebRequest -Uri $url -OutFile "installer\vc_redist.x64.exe"
-
-      - name: Verify Inno Setup
-        shell: pwsh
-        run: |
-          $fallback = "C:\Program Files (x86)\Inno Setup 6"
-          if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
-            if (-not (Test-Path (Join-Path $fallback "ISCC.exe"))) {
-              choco install innosetup --no-progress -y
-            }
-            $env:PATH = "$fallback;$env:PATH"
-          }
-          (Get-Command ISCC.exe).Source
-
-      - name: Compile installer/TA_Experiment.iss
-        shell: pwsh
-        run: |
-          Get-ChildItem -Force installer
-          $ver = "${{ needs.resolve-version.outputs.version }}"
-          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue)?.Source
-          if (-not $iscc) {
-            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          }
-          $iss = (Resolve-Path "installer\TA_Experiment.iss").Path
-          $argsList = @("/DMyAppVersion=$ver", $iss)
-          & $iscc @argsList
-          Get-ChildItem -Force installer_output
-
-      - name: Upload Windows installer artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: TA_Experiment-Windows-${{ needs.resolve-version.outputs.version }}
-          path: installer_output\TA_Experiment-Setup-*.exe
-          if-no-files-found: error
-
-  build-macos:
-    name: macOS App Bundle (TA_Experiment)
-    needs: resolve-version
-    runs-on: macos-latest
-    timeout-minutes: 25
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: "pip"
-
-      - name: Install dependencies
+      - name: Collect Windows asset
+        if: runner.os == 'Windows'
         shell: bash
-        run: |
-          python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then
-            pip install -r requirements.txt
-          fi
-          pip install pyinstaller pygame imageio-ffmpeg
+        run: echo "ASSET=installer_output/TA_Experiment-Setup-${{ steps.ver.outputs.version }}.exe" >> "$GITHUB_ENV"
 
-      - name: Build dist/TA_Experiment.app with PyInstaller
-        shell: bash
+      # ---------- macOS: zip of the .app ----------
+      - name: Package macOS app
+        if: runner.os == 'macOS'
         run: |
-          pyinstaller --noconfirm --clean --onedir --windowed \
-            --log-level INFO \
-            --name TA_Experiment \
-            --osx-bundle-identifier org.taexperiment.app \
-            --hidden-import experiment_core \
-            --collect-binaries imageio_ffmpeg \
-            app.py
+          ditto -c -k --sequesterRsrc --keepParent dist/TA_Experiment.app TA_Experiment-${{ matrix.name }}.zip
+          echo "ASSET=TA_Experiment-${{ matrix.name }}.zip" >> "$GITHUB_ENV"
 
-      - name: Prepare distribution folder with media/ and Responses/
-        shell: bash
-        run: |
-          ver="${{ needs.resolve-version.outputs.version }}"
-          stage="release_mac/TA_Experiment-${ver}"
-          rm -rf release_mac
-          mkdir -p "$stage/media" "$stage/Responses"
-          cp -R "dist/TA_Experiment.app" "$stage/"
-          xattr -cr "$stage/TA_Experiment.app" || true
-          codesign --force --sign - "$stage/TA_Experiment.app" || true
-          mkdir -p installer_output
-          (cd release_mac && zip -ry "../installer_output/TA_Experiment-macOS-${ver}.zip" "TA_Experiment-${ver}")
-          ls -lh installer_output
-
-      - name: Upload macOS zip artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: TA_Experiment-macOS-${{ needs.resolve-version.outputs.version }}
-          path: installer_output/TA_Experiment-macOS-*.zip
-          if-no-files-found: error
+          name: TA_Experiment-${{ matrix.name }}
+          path: ${{ env.ASSET }}
 
-  publish-release:
-    name: Publish GitHub Release
-    needs: [resolve-version, build-windows, build-macos]
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Download all installer artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: release_assets
-          merge-multiple: true
-
-      - name: Verify release assets
-        run: ls -la release_assets
-
-      - name: Publish GitHub Release
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: release_assets/*
-          generate_release_notes: true
+          files: ${{ env.ASSET }}

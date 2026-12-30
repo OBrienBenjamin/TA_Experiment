@@ -32,7 +32,7 @@ def app_dir():
     the folder next to the app when running a packaged build."""
     if getattr(sys, "frozen", False):
         exe = Path(sys.executable).resolve()
-        if exe.parent.name == "MacOS" and len(exe.parents) >= 3 and exe.parents[1].name == "Contents":
+        if exe.parent.name == "MacOS" and exe.parents[1].name == "Contents":
             return exe.parents[2].parent  # the folder that contains TA_Experiment.app
         return exe.parent
     return Path(__file__).resolve().parent
@@ -56,7 +56,10 @@ def find_ffmpeg():
 
 @lru_cache(maxsize=None)
 def _stream_info(ffmpeg, path):
-    """Text printed by `ffmpeg -i <file>` (cached per file)."""
+    """Text printed by `ffmpeg -i <file>` (it lists the streams, then exits with an
+    'at least one output file' error, which is expected). Cached: one call per file,
+    shared by probe_video and has_audio_stream. A hung ffmpeg raises after 60 s
+    instead of freezing the app."""
     out = run_quiet(
         [ffmpeg, "-nostdin", "-hide_banner", "-i", str(path)],
         capture_output=True,
@@ -64,7 +67,7 @@ def _stream_info(ffmpeg, path):
         errors="replace",
         timeout=60,
     )
-    return out.stderr or ""
+    return out.stderr
 
 
 def probe_video(ffmpeg, path):

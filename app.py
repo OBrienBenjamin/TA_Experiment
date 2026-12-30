@@ -1,5 +1,6 @@
 """TA_Experiment launcher: pygame start screen so nobody needs a terminal."""
 import argparse
+import re
 import textwrap
 import traceback
 from datetime import datetime
@@ -24,11 +25,17 @@ BG, FG, DIM, ACCENT, ERR = (
 )
 
 
+def sanitize_id(value):
+    """Normalize participant IDs for safe filenames while preserving readability."""
+    cleaned = re.sub(r"\s+", "_", value.strip())
+    return re.sub(r"[^A-Za-z0-9_-]", "", cleaned)
+
+
 def log_error(text):
     log_dir = app_dir() / "Responses"
     log_dir.mkdir(parents=True, exist_ok=True)
     path = log_dir / "error_log.txt"
-    with open(path, "a", encoding="utf-8") as f:
+    with open(path, "a", encoding="utf-8", errors="replace") as f:
         f.write(f"\n--- {datetime.now().isoformat(timespec='seconds')} ---\n{text}\n")
     return path
 
@@ -94,11 +101,15 @@ def menu(screen, fonts, st):
                 step = -1 if e.key == pygame.K_LEFT else 1
                 st["block"] = (st["block"] + step) % len(START_BLOCKS)
             elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
-                participant = st["id"].strip()
+                participant = sanitize_id(st["id"])
                 age = st["age"].strip()
                 sex = st["sex"].strip()
-                if not participant or not age or not sex:
-                    st["msg"] = "Please fill in Participant ID, Age, and Sex."
+                if not participant:
+                    st["msg"], st["field"] = "Please enter a valid Participant ID.", 0
+                elif not age:
+                    st["msg"], st["field"] = "Please enter Age.", 1
+                elif not sex:
+                    st["msg"], st["field"] = "Please enter Sex.", 2
                 elif not (app_dir() / "media").is_dir():
                     st["msg"] = f"Media folder not found. It must be here:\n{app_dir() / 'media'}"
                 else:
@@ -179,7 +190,7 @@ def main(argv=None):
     missing = [n for n in ("age", "sex") if getattr(a, n) is None]
     if missing:
         ap.error("missing: " + ", ".join("--" + m for m in missing))
-    run_experiment(a.participant, a.age, a.sex, start_block=a.start_block, seed=a.seed)
+    run_experiment(sanitize_id(a.participant), a.age, a.sex, start_block=a.start_block, seed=a.seed)
 
 
 if __name__ == "__main__":

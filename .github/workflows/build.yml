@@ -80,10 +80,18 @@ jobs:
       - name: Compile installer/TA_Experiment.iss
         shell: pwsh
         run: |
+          Get-ChildItem -Force installer
           $ver = "${{ steps.ver.outputs.version }}"
           if ([string]::IsNullOrWhiteSpace($ver)) { $ver = "0.0.0-dev" }
+
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue)?.Source
+          if (-not $iscc) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+
           $iss = (Resolve-Path "installer\TA_Experiment.iss").Path
-          & ISCC.exe "/DMyAppVersion=$ver" $iss
+          $argsList = @("/DMyAppVersion=$ver", $iss)
+          & $iscc @argsList
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4

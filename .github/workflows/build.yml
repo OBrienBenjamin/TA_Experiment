@@ -30,7 +30,9 @@ jobs:
             $tag = "${{ github.ref_name }}".TrimStart("v")
             "version=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           } else {
-            "version=${{ inputs.version }}" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            $v = "${{ inputs.version }}"
+            if ([string]::IsNullOrWhiteSpace($v)) { $v = "0.0.0-dev" }
+            "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           }
 
       - name: Set up Python
@@ -63,20 +65,25 @@ jobs:
           $url = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
           Invoke-WebRequest -Uri $url -OutFile "installer\vc_redist.x64.exe"
 
-      - name: Install Inno Setup
+      - name: Verify Inno Setup
         shell: pwsh
         run: |
-          choco install innosetup --no-progress -y
-          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
-          if (-not $iscc) {
-            $env:PATH = "C:\Program Files (x86)\Inno Setup 6;$env:PATH"
+          $fallback = "C:\Program Files (x86)\Inno Setup 6"
+          if (-not (Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            if (-not (Test-Path (Join-Path $fallback "ISCC.exe"))) {
+              choco install innosetup --no-progress -y
+            }
+            $env:PATH = "$fallback;$env:PATH"
           }
-          ISCC.exe /? | Out-Null
+          (Get-Command ISCC.exe).Source
 
-      - name: Compile installer/ta_experiment.iss
+      - name: Compile installer/TA_Experiment.iss
         shell: pwsh
         run: |
-          ISCC.exe "/DMyAppVersion=${{ steps.ver.outputs.version }}" "installer\ta_experiment.iss"
+          $ver = "${{ steps.ver.outputs.version }}"
+          if ([string]::IsNullOrWhiteSpace($ver)) { $ver = "0.0.0-dev" }
+          $iss = (Resolve-Path "installer\TA_Experiment.iss").Path
+          & ISCC.exe "/DMyAppVersion=$ver" $iss
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4

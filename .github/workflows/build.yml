@@ -108,6 +108,7 @@ jobs:
     name: macOS App Bundle (TA_Experiment)
     needs: resolve-version
     runs-on: macos-latest
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -132,10 +133,11 @@ jobs:
         shell: bash
         run: |
           pyinstaller --noconfirm --clean --onedir --windowed \
+            --log-level INFO \
             --name TA_Experiment \
             --osx-bundle-identifier org.taexperiment.app \
             --hidden-import experiment_core \
-            --collect-all imageio_ffmpeg \
+            --collect-binaries imageio_ffmpeg \
             app.py
 
       - name: Prepare distribution folder with media/ and Responses/
@@ -147,9 +149,9 @@ jobs:
           mkdir -p "$stage/media" "$stage/Responses"
           cp -R "dist/TA_Experiment.app" "$stage/"
           xattr -cr "$stage/TA_Experiment.app" || true
-          codesign --force --deep --sign - "$stage/TA_Experiment.app" || true
+          codesign --force --sign - "$stage/TA_Experiment.app" || true
           mkdir -p installer_output
-          ditto -c -k --sequesterRsrc --keepParent "$stage" "installer_output/TA_Experiment-macOS-${ver}.zip"
+          (cd release_mac && zip -ry "../installer_output/TA_Experiment-macOS-${ver}.zip" "TA_Experiment-${ver}")
           ls -lh installer_output
 
       - name: Upload macOS zip artifact

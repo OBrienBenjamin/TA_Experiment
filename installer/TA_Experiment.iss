@@ -1,52 +1,61 @@
-; Inno Setup script: builds a Windows installer (TA_Experiment-Setup-windows.exe).
-; Run after PyInstaller, from the repo root:
-;     iscc /DMyAppVersion=1.0.0 installer\TA_Experiment.iss
-; The installer copies the app to Documents\TA_Experiment (a folder the user can write to,
-; because the app reads media\ and writes Responses\ next to TA_Experiment.exe).
+; Inno Setup script for the TA_Experiment Windows installer.
+; Built by GitHub Actions:
+;     ISCC /DMyAppVersion=1.0.0 installer\ta_experiment.iss
+; Expects, relative to this file:
+;     ..\dist\TA_Experiment\     PyInstaller --onedir output
+;     vc_redist.x64.exe            downloaded by CI into installer\
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "0.0.0-dev"
 #endif
+#define MyAppName "TA_Experiment"
+#define MyAppExeName "TA_Experiment.exe"
 
 [Setup]
-AppId={{6F0B2D2E-5B3A-4C8E-9C5D-7A1E4F2B9D31}
-AppName=TA Experiment
+AppId={{REPLACE-WITH-A-NEW-GUID-FOR-TA-EXPERIMENT}}
+AppName={#MyAppName}
 AppVersion={#MyAppVersion}
-AppPublisher=OBrienBenjamin
-DefaultDirName={userdocs}\TA_Experiment
-DefaultGroupName=TA Experiment
-DisableProgramGroupPage=yes
+AppPublisher=TA_Experiment project
 PrivilegesRequired=lowest
-OutputDir=Output
-OutputBaseFilename=TA_Experiment-Setup-windows
-SetupIconFile=icon.ico
-UninstallDisplayIcon={app}\TA_Experiment.exe
+DefaultDirName={autopf}\{#MyAppName}
+DefaultGroupName={#MyAppName}
+DisableProgramGroupPage=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+OutputDir=..\installer_output
+OutputBaseFilename=TA_Experiment-Setup-{#MyAppVersion}
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-ArchitecturesInstallIn64BitMode=x64compatible
-
-[Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
-Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+UninstallDisplayIcon={app}\{#MyAppExeName}
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
+Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
+
+[Dirs]
+Name: "{app}\media"
+Name: "{app}\Responses"
 
 [Files]
 Source: "..\dist\TA_Experiment\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "..\README_APP.txt"; DestDir: "{app}"; DestName: "README.txt"; Flags: ignoreversion
-
-[Dirs]
-Name: "{app}\media\Audio"
-Name: "{app}\media\Video"
-Name: "{app}\media\AV"
-Name: "{app}\media\Volume"
+Source: "vc_redist.x64.exe"; DestDir: "{tmp}"; Flags: dontcopy
 
 [Icons]
-Name: "{autoprograms}\TA Experiment"; Filename: "{app}\TA_Experiment.exe"
-Name: "{autodesktop}\TA Experiment"; Filename: "{app}\TA_Experiment.exe"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{autoprograms}\{#MyAppName} - stimuli folder (media)"; Filename: "{win}\explorer.exe"; Parameters: """{app}\media"""
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\README.txt"; Description: "Open the README (where to put the stimuli)"; Flags: postinstall shellexec skipifsilent unchecked
-; media\ and Responses\ are not listed in [Files], so uninstalling never deletes the stimuli or the data.
+Filename: "{tmp}\vc_redist.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing the Microsoft Visual C++ runtime..."; Check: VCRedistNeedsInstall; Flags: shellexec waituntilterminated
+Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+function VCRedistNeedsInstall: Boolean;
+var
+  Installed: Cardinal;
+begin
+  Result := not (RegQueryDWordValue(HKLM, 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64',
+                                    'Installed', Installed) and (Installed = 1));
+  if Result then
+    ExtractTemporaryFile('vc_redist.x64.exe');
+end;

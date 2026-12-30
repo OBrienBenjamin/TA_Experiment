@@ -1,6 +1,6 @@
 ; Inno Setup script for the TA_Experiment Windows installer.
 ; Built by GitHub Actions:
-;     ISCC /DMyAppVersion=1.0.0 installer\ta_experiment.iss
+;     ISCC /DMyAppVersion=1.0.0 installer\TA_Experiment.iss
 ; Expects, relative to this file:
 ;     ..\dist\TA_Experiment\     PyInstaller --onedir output
 ;     vc_redist.x64.exe            downloaded by CI into installer\
